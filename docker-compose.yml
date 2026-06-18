@@ -1,0 +1,183 @@
+version: "3.8"
+
+networks:
+  hospitality_network:
+    driver: bridge
+
+# ==============================================================
+# SERVICES
+# ==============================================================
+services:
+
+  # ------------------------------------------------------------
+  # API GATEWAY (Nginx)
+  # Semua request dari luar WAJIB melalui gateway ini
+  # Akses: http://localhost:8080
+  # ------------------------------------------------------------
+  api_gateway:
+    image: nginx:alpine
+    container_name: api_gateway
+    ports:
+      - "8080:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - service_reservasi
+      - service_kamar
+      - service_tamu
+    networks:
+      - hospitality_network
+    restart: unless-stopped
+
+  # ------------------------------------------------------------
+  # SERVICE 1 — RESERVASI & BOOKING
+  # Repo: ./service-reservasi  (sesuaikan path-nya)
+  # Internal port: 9000 (php-fpm) | expose via gateway di /api/v1/reservations
+  # ------------------------------------------------------------
+  service_reservasi:
+    build:
+      context: ./service-reservasi   # <-- ganti ke path repo reservasi
+      dockerfile: Dockerfile
+    container_name: service_reservasi
+    environment:
+      APP_ENV: production
+      APP_KEY: ${RESERVASI_APP_KEY}
+      DB_HOST: db_reservasi
+      DB_PORT: 3306
+      DB_DATABASE: reservasi_db
+      DB_USERNAME: reservasi_user
+      DB_PASSWORD: ${RESERVASI_DB_PASSWORD}
+      # URL service lain untuk HTTP internal call
+      SERVICE_KAMAR_URL: http://service_kamar/api/v1
+      SERVICE_TAMU_URL: http://service_tamu/api/v1
+    depends_on:
+      db_reservasi:
+        condition: service_healthy
+    networks:
+      - hospitality_network
+    restart: unless-stopped
+
+  # ------------------------------------------------------------
+  # SERVICE 2 — KATALOG & KAMAR
+  # Repo: ./service-kamar
+  # Internal: expose via gateway di /api/v1/rooms
+  # ------------------------------------------------------------
+  service_kamar:
+    build:
+      context: ./service-kamar       # <-- ganti ke path repo kamar
+      dockerfile: Dockerfile
+    container_name: service_kamar
+    environment:
+      APP_ENV: production
+      APP_KEY: ${KAMAR_APP_KEY}
+      DB_HOST: db_kamar
+      DB_PORT: 3306
+      DB_DATABASE: kamar_db
+      DB_USERNAME: kamar_user
+      DB_PASSWORD: ${KAMAR_DB_PASSWORD}
+      SERVICE_TAMU_URL: http://service_tamu/api/v1
+    depends_on:
+      db_kamar:
+        condition: service_healthy
+    networks:
+      - hospitality_network
+    restart: unless-stopped
+
+  # ------------------------------------------------------------
+  # SERVICE 3 — LAYANAN TAMU (GUEST SESSION)
+  # Repo: ./service-tamu
+  # Internal: expose via gateway di /api/v1/guest-sessions
+  # ------------------------------------------------------------
+  service_tamu:
+    build:
+      context: ./service-tamu        # <-- ganti ke path repo tamu
+      dockerfile: Dockerfile
+    container_name: service_tamu
+    environment:
+      APP_ENV: production
+      APP_KEY: ${TAMU_APP_KEY}
+      DB_HOST: db_tamu
+      DB_PORT: 3306
+      DB_DATABASE: tamu_db
+      DB_USERNAME: tamu_user
+      DB_PASSWORD: ${TAMU_DB_PASSWORD}
+    depends_on:
+      db_tamu:
+        condition: service_healthy
+    networks:
+      - hospitality_network
+    restart: unless-stopped
+
+  # ------------------------------------------------------------
+  # DATABASE — RESERVASI
+  # ------------------------------------------------------------
+  db_reservasi:
+    image: mysql:8.0
+    container_name: db_reservasi
+    environment:
+      MYSQL_DATABASE: reservasi_db
+      MYSQL_USER: reservasi_user
+      MYSQL_PASSWORD: ${RESERVASI_DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${RESERVASI_DB_ROOT_PASSWORD}
+    volumes:
+      - db_reservasi_data:/var/lib/mysql
+    networks:
+      - hospitality_network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  # ------------------------------------------------------------
+  # DATABASE — KAMAR
+  # ------------------------------------------------------------
+  db_kamar:
+    image: mysql:8.0
+    container_name: db_kamar
+    environment:
+      MYSQL_DATABASE: kamar_db
+      MYSQL_USER: kamar_user
+      MYSQL_PASSWORD: ${KAMAR_DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${KAMAR_DB_ROOT_PASSWORD}
+    volumes:
+      - db_kamar_data:/var/lib/mysql
+    networks:
+      - hospitality_network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  # ------------------------------------------------------------
+  # DATABASE — TAMU
+  # ------------------------------------------------------------
+  db_tamu:
+    image: mysql:8.0
+    container_name: db_tamu
+    environment:
+      MYSQL_DATABASE: tamu_db
+      MYSQL_USER: tamu_user
+      MYSQL_PASSWORD: ${TAMU_DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${TAMU_DB_ROOT_PASSWORD}
+    volumes:
+      - db_tamu_data:/var/lib/mysql
+    networks:
+      - hospitality_network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+# ==============================================================
+# VOLUMES
+# ==============================================================
+volumes:
+  db_reservasi_data:
+  db_kamar_data:
+  db_tamu_data:
