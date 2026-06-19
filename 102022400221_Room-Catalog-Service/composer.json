@@ -3,7 +3,7 @@
     "description": "Service Katalog & Kamar - Smart Hospitality IAE Kelompok 11",
     "license": "MIT",
     "require": {
-        "php": "^8.2",
+        "php": "^8.3",
         "darkaonline/l5-swagger": "^8.6",
         "firebase/php-jwt": "^7.0",
         "laravel/framework": "^11.0",

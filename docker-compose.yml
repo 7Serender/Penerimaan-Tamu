@@ -21,11 +21,19 @@ services:
   reservasi-booking-service:
     build:
       context: ./102022430001_Reservasi-Booking
-      dockerfile: Dockerfile
+      dockerfile: Dockerfile-Reservasi
     container_name: reservasi-booking-service
     restart: unless-stopped
     volumes:
       - ./102022430001_Reservasi-Booking:/var/www/html
+      - /var/www/html/vendor
+    environment:
+      DB_CONNECTION: mysql
+      DB_HOST: reservasi-mysql
+      DB_PORT: 3306
+      DB_DATABASE: reservasi_db
+      DB_USERNAME: reservasi_user
+      DB_PASSWORD: reservasi_pass
     depends_on:
       - reservasi-mysql
     networks:
@@ -51,12 +59,26 @@ services:
   room-catalog-service:
     build:
       context: ./102022400221_Room-Catalog-Service
-      dockerfile: Dockerfile
+      dockerfile: Dockerfile-Room-Catalog
     container_name: room-catalog-service
     restart: unless-stopped
     volumes:
-      - ./102022400221_Room-Catalog-Service:/var/www
-      - /var/www/vendor
+      - ./102022400221_Room-Catalog-Service:/var/www/html
+      - /var/www/html/vendor
+    environment:
+      APP_ENV: local
+      APP_DEBUG: "true"
+      DB_CONNECTION: mysql
+      DB_HOST: room-catalog-db
+      DB_PORT: 3306
+      DB_DATABASE: room_catalog_db
+      DB_USERNAME: laravel
+      DB_PASSWORD: secret
+      IAE_API_KEY: KEY-MHS-292
+      IAE_SSO_BASE_URL: https://iae-sso.virtualfri.id
+      IAE_SSO_EMAIL: warga38@ktp.iae.id
+      IAE_SSO_PASSWORD: KtpDigital2026!
+      IAE_TEAM_ID: TEAM-11
     depends_on:
       room-catalog-db:
         condition: service_healthy
@@ -88,11 +110,19 @@ services:
   guest-service-app:
     build:
       context: ./102022400318_Layanan-Tamu
-      dockerfile: Dockerfile
+      dockerfile: Dockerfile-Layanan-tamu
     container_name: guest-service-app
     restart: unless-stopped
     volumes:
       - ./102022400318_Layanan-Tamu:/var/www/html
+      - /var/www/html/vendor
+    environment:
+      DB_CONNECTION: mysql
+      DB_HOST: guest-service-db
+      DB_PORT: 3306
+      DB_DATABASE: guest_service_db
+      DB_USERNAME: root
+      DB_PASSWORD: root
     depends_on:
       - guest-service-db
     networks:
